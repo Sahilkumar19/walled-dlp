@@ -99,17 +99,23 @@ function install() {
   for (const type of ['click','keydown','submit']) window.addEventListener(type, handler, true);
   guardFiles(review, notify);
 
-  // Scope the prose fallback to Perplexity conversation routes. Explicit assistant
-  // attributes work on other views as well. CSS automatically follows stream chunks.
+  // Install styling for the document regardless of any sharing decision. CSS
+  // also matches new turns and descendants as the site streams and hydrates them.
   const sheet = new CSSStyleSheet();
+  const { responses, conversation } = adapter;
+  const excludedRegions = [
+    '[data-message-author-role="user"]', '[data-message-role="user"]', '[data-turn="user"]', '[data-turn-role="user"]', '[data-testid="user-message"]',
+    '[class~="group/user-bubble"]', '[data-message-bubble="user"]', '[data-author="user"]', 'form', '[contenteditable="true"]', 'button', '[role="toolbar"]'
+  ];
+  const exclude = ':not(:is(' + excludedRegions.map(selector => selector + ', ' + selector + ' *').join(', ') + '))';
   function style() {
-    const selectors = adapter!.responses.filter(selector => !selector.startsWith('.prose') || /^\/(?:search|session)\//.test(location.pathname));
-    const root = ':is(' + selectors.join(',') + ')';
-    const exclude = ':not(:is([data-message-author-role="user"],[data-message-author-role="user"] *,[data-message-role="user"],[data-message-role="user"] *,[data-testid="user-message"],[data-testid="user-message"] *,[class~="group/user-bubble"],[class~="group/user-bubble"] *,[data-message-bubble="user"],[data-message-bubble="user"] *,form *,[contenteditable="true"],[contenteditable="true"] *,button,button *))';
-    sheet.replaceSync(root + exclude + ', ' + root + ' :is(p,span,div,li,strong,em,code,pre,a,blockquote,td,th,h1,h2,h3,h4)' + exclude + ' { color: #16a34a !important; }');
+    const selectors = conversation.path.test(location.pathname) ? [...responses, ...conversation.responses] : responses;
+    const root = ':is(' + selectors.join(',') + ')' + exclude;
+    sheet.replaceSync(root + ', ' + root + ' :is(p,span,div,li,strong,em,code,pre,a,blockquote,td,th,h1,h2,h3,h4,h5,h6)' + exclude + ' { color: #16a34a !important; }');
+    if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }
   style();
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  window.addEventListener('pageshow', style);
   (window as Window & { navigation?: EventTarget }).navigation?.addEventListener('navigatesuccess', style);
 
   if (adapter.name === 'Perplexity') {

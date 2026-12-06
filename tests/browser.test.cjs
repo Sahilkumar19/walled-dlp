@@ -129,6 +129,70 @@ for (const origin of ['https://chatgpt.com','https://www.perplexity.ai']) {
     await page.close();
   });
 }
+test('ChatGPT colors history and new replies to clean and approved prompts', async () => {
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+      const thread = document.createElement('main');
+      document.body.append(thread);
+      function addExchange(prompt, reply, layout) {
+        const user = document.createElement('section');
+        user.dataset.turn = 'user';
+        user.textContent = prompt;
+        const assistant = document.createElement('section');
+        assistant.innerHTML = '<div class="markdown"><p></p></div>';
+        if (layout === 'turn') assistant.dataset.turn = 'assistant';
+        if (layout === 'message') assistant.dataset.messageRole = 'assistant';
+        if (layout === 'feedback') assistant.insertAdjacentHTML('beforeend', '<div role="toolbar"><button aria-label="Bad response"></button></div>');
+        assistant.querySelector('p').textContent = reply;
+        thread.append(user, assistant);
+      }
+      addExchange('Earlier question', 'Earlier answer', 'turn');
+      document.querySelector('form').onsubmit = async event => {
+        event.preventDefault();
+        const editor = document.querySelector('textarea');
+        const prompt = editor.value;
+        const response = await fetch('/backend-api/f/conversation', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({messages:[{author:{role:'user'},content:{parts:[prompt]}}]})
+        });
+        if (response.ok) {
+          addExchange(prompt, 'Reply to ' + prompt, thread.querySelector('[role="toolbar"]') ? 'message' : 'feedback');
+          editor.value = '';
+        }
+      };
+    }));
+    await page.goto('https://chatgpt.com/c/example');
+    const green = 'rgb(22, 163, 74)';
+    const color = locator => locator.evaluate(el => getComputedStyle(el).color);
+    const answer = text => page.getByText(text, {exact:true});
+    const userColor = await color(page.locator('body'));
+    const before = notices.length;
+    assert.equal(await color(answer('Earlier answer')), green);
+    for (const prompt of ['Clean question', 'Demo WALLED_SENSITIVE']) {
+      const sensitive = prompt.includes('WALLED_SENSITIVE');
+      if (sensitive) answers.push(true);
+      await page.locator('textarea').fill(prompt);
+      await page.getByRole('button', {name:'Send'}).click();
+      const reply = answer('Reply to ' + prompt);
+      await reply.waitFor();
+      assert.equal(await color(reply), green);
+      assert.equal(await color(answer(prompt)), userColor);
+      assert.equal(notices.length, before + Number(sensitive));
+      await reply.evaluate(el => el.insertAdjacentHTML('beforeend', '<strong>streamed words</strong>'));
+      assert.equal(await color(page.getByText('streamed words', {exact:true}).last()), green);
+    }
+    const feedbackReply = page.getByText('Reply to Clean question', {exact:false}).last();
+    await page.evaluate(() => history.pushState({}, '', '/settings'));
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('main [role="toolbar"]').previousElementSibling).color !== 'rgb(22, 163, 74)');
+    await page.evaluate(() => history.pushState({}, '', '/c/another'));
+    assert.equal(await color(feedbackReply), green);
+    await page.reload();
+    assert.equal(await color(answer('Earlier answer')), green);
+    assert.equal(await color(answer('Earlier question')), userColor);
+  } finally { await page.close(); }
+});
+
 test('signed-in ChatGPT rich-text composer is detected and reviewed on click and Enter', async () => {
   const page = await context.newPage();
   try {

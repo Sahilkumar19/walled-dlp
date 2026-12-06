@@ -8,13 +8,13 @@ Run `npm ci`, `npm run typecheck` and `npm test` on a Mac with Chrome and the Co
 
 ## Local acceptance evidence
 
-On macOS 15.6 arm64 with Chrome 158, 26 automated tests passed. The production code is used for document interception, HTTP routing, policy and native scanning. Receiver tests substitute deterministic user decisions. A separate test opens the production Electron confirmation sheet and verifies that aborting a pending review resolves to Cancel.
+On macOS 15.6 arm64 with Chrome 158, 27 automated tests passed. The production code is used for document interception, HTTP routing, policy and native scanning. Receiver tests substitute deterministic user decisions. A separate test opens the production Electron confirmation sheet and verifies that aborting a pending review resolves to Cancel.
 
 | PRD criteria | Evidence |
 | --- | --- |
 | AC-01–04 and AC-11 | On both fixture origins, clean multiline text arrived without confirmation. Cancel preserved the sensitive draft and prevented delivery. Retry plus Continue delivered the exact text once. A direct HTTP retry required a new decision. |
 | AC-05–10 | Tests exercised text, PDF and image decisions, a mixed picker selection, paste and drop. The receiver compared approved text, scanned PDF and pasted PNG bytes. It received none of the canceled or corrupt files. |
-| AC-12–14 | The browser's computed style was green for assistant text, including appended stream nodes. The user message kept its own color. A reloaded page regained its document guard and styles. |
+| AC-12–14 | Chrome computed green for assistant text, including appended stream nodes. The ChatGPT fixture checks saved replies before any decision, a reply to a clean prompt with zero confirmations, and a reply to a sensitive prompt approved once. User text kept its own color. The test also covers conversation navigation and reload. |
 | AC-15–16 | The locally signed app bundle opened its dashboard and launched and stopped external Chrome. The native cancellation test ran in Electron on macOS. |
 | AC-17–18 | An unrelated fixture origin submitted the marker without intervention. The local scanner recognized synthetic text, PDF, JPEG, PNG, WebP, image-only PDF and mixed PDF without a cloud service. |
 | Reliability | Tests cover exact origin validation, strict decoding, mismatched signatures, corrupt and oversized files, queued decisions, cancellation, one-use approval expiry, changed drafts, and content-free activity records, and an ordinary-Chrome-to-protected-Chrome relaunch with a synthetic loopback session. |
@@ -38,6 +38,8 @@ Live prompt and attachment tests use fresh synthetic content. The operator signe
 | Sensitive prompt, Cancel, retry and Continue | Exact form field observed, live answer returned and computed color verified | After sign-in the canceled draft was preserved. Continue produced a live answer. |
 | Mixed live upload selection | Passed in signed-in managed Chrome. The canceled TXT was absent from the composer, observed file registrations and observed transfers. The PDF and PNG appeared in the composer. Successful upload responses corresponded to request bodies matching both fixtures byte for byte. | Canceled TXT excluded, approved PDF and PNG visible in composer, successful upload response observed |
 | Live assistant color | Returned answer verified green | Answer computed as `rgb(22, 163, 74)` before and after reload. User text remained `rgb(11, 40, 51)`. |
+
+A later signed-in ChatGPT report showed black replies for both a clean and a sensitive prompt. The expanded response selectors passed the local Chrome regression test. Cloudflare prevented a live recheck of that conversation with the updated styling.
 
 The ChatGPT upload check selected `sensitive.txt`, `sensitive.pdf` and `sensitive.png` together through **Add photos & files → Upload from computer**. The account harness supplied Cancel for the TXT and Continue for the other two files. It observed two HTTP 200 and two HTTP 201 responses across the file requests, and consumed all three expected decisions. The files were attached to a draft. The separate native-sheet test exercises the desktop dialog. Earlier managed runs encountered HTTP 403 during browser verification.
 
