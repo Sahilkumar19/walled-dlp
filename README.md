@@ -1,43 +1,34 @@
 # Walled DLP
 
-Walled DLP is a macOS desktop app that reviews prompts and attachments in a dedicated Google Chrome session. It checks for the exact, case-sensitive string `WALLED_SENSITIVE` locally. A match opens a native **Cancel / Continue** sheet. Recognized assistant responses appear in green.
+Walled DLP is a standalone macOS app for using ChatGPT and Perplexity in a dedicated Google Chrome window. Before you send a prompt or attach a file, it checks locally for the exact, case-sensitive marker `WALLED_SENSITIVE`. A match opens a macOS **Cancel / Continue** dialog. AI responses appear in green. The app runs without a browser extension.
 
-## Run the app
+## Set up on a new Mac
 
-On the development Mac, open **Walled DLP.app** under `release/mac-arm64/`. Google Chrome must be installed. The packaged app includes its own runtime and scanner and uses the PDF and OCR frameworks provided by macOS.
+The public repository distributes the source. The verified setup is an Apple Silicon Mac running macOS 15.6. The scanner uses macOS frameworks, and this project currently targets macOS.
 
-1. For first-time account setup, select **Sign in** beside the service while protection is stopped. Sign in directly in ordinary Chrome and select **Finish sign-in** on the dashboard. The app closes the setup browser and starts protection using the same private profile. Use this setup window only for signing in.
-2. To use an existing session, click **Start session**. The app launches Chrome with a separate profile and opens ChatGPT.
-3. Use **Open** beside Perplexity to open its managed tab. Sign in inside this Chrome profile if the site requires an account. Complete any site verification in that window.
-4. Check the dashboard. **Protected** means each listed tab has an installed document guard and a recognized, visible editor, and the session request filter is installed. **Degraded** identifies a missing editor or a disconnected browser.
-5. **Stop session** closes managed Chrome. The dedicated profile retains its website sessions for the next launch. Closing the dashboard exits the desktop app.
+1. Install Google Chrome in `/Applications` and Node.js 22.12 or newer with npm.
+2. Install the Xcode Command Line Tools if needed. Run `xcode-select --install` in Terminal and wait for the installer to finish. They provide Git and the compiler for the local PDF and image scanner.
+3. Run the following commands in Terminal. The first launch needs internet access to download dependencies and the Electron runtime.
 
-Protection applies to the top-level pages at `https://chatgpt.com` and `https://www.perplexity.ai` in this session. You can continue using your ordinary Chrome profile independently.
+   ```sh
+   git clone https://github.com/Sahilkumar19/walled-dlp.git
+   cd walled-dlp
+   npm ci
+   npm start
+   ```
 
-## Build from source
+`npm start` builds the scanner and opens the **Protection overview** dashboard. For later launches, run `npm start` from the same folder. If you already have a compatible **Walled DLP.app** bundle, open it from Finder and continue below. The bundle includes Electron and the scanner. Google Chrome must also be installed.
 
-Use macOS, Google Chrome in its standard installation location, Node.js 22.12 or later, npm, and the Xcode Command Line Tools (`xcode-select --install`). The tested host is macOS 15.6 on Apple Silicon. Network access is needed for the initial dependency and Electron downloads and for browsing the two services.
+## Start a protected session
 
-```sh
-git clone https://github.com/Sahilkumar19/walled-dlp.git
-cd walled-dlp
-npm ci
-npm start
-```
+1. Click **Start session**. Walled DLP opens ChatGPT in its dedicated Chrome window. Click **Open ↗** beside Perplexity to open that site too. Protection applies to the tabs at `https://chatgpt.com` and `https://www.perplexity.ai` in this window.
+2. If a service requires an account for uploads, click **Stop session**, then **Sign in** beside that service. Sign in with your own account in the Chrome window that opens. On the dashboard, click **Finish sign-in**. Protection resumes in the same profile. Use the sign-in window only for account setup.
+3. Wait for **Editor connected** beside the site and **Protected** on the dashboard. If the dashboard shows **Degraded** with the prompt box already visible, reload the affected managed tab. If the site displays a sign-in or verification screen, complete it first.
+4. When finished, click **Stop session**. The app closes managed Chrome and keeps its profile for your next session.
 
-`npm start` compiles the native scanner and TypeScript bundles, then opens the dashboard. Run it again after source changes. The app uses an inherited private pipe to control Chrome. There is no browser extension to install.
+## Try it on both sites
 
-```sh
-npm run typecheck
-npm test
-npm run package
-```
-
-Packaging produces a locally ad-hoc-signed development app under `release/`. The macOS build has no Developer ID notarization. Windows and Linux builds have not been validated.
-
-## Demonstrate the policy
-
-Use synthetic content in the managed tabs.
+Use the synthetic files in [tests/fixtures](tests/fixtures). In the macOS file picker, press **⌘⇧G** and enter the path to the `tests/fixtures` folder inside your clone.
 
 | Action | Expected behavior |
 | --- | --- |
@@ -47,10 +38,23 @@ Use synthetic content in the managed tabs.
 | Attach `tests/fixtures/sensitive.txt`, `sensitive.pdf`, `scanned.pdf` or `sensitive.png` | The native sheet identifies the file and destination before the site receives the file. |
 | Attach `tests/fixtures/clean.txt` or `clean.pdf` | The approved snapshot reaches the file input without a confirmation. |
 | Attach `tests/fixtures/corrupt.pdf` | The failed inspection blocks delivery and shows an explanation. |
-| Select a mixture of files, paste an image, or drop files | Each file is inspected independently. Only approved snapshots reach the site. |
+| Select `sensitive.txt`, `sensitive.pdf` and `sensitive.png` together. Choose Cancel for the TXT and Continue for the PDF and PNG. | Only the PDF and PNG appear as attachments. You can check the result in the draft before sending a message. |
 | Read an assistant response | Supported answer containers and arriving text are colored `#16A34A`. |
 
 The dashboard displays recent decisions, counters and scan status. **Approved** counts affirmative decisions on sensitive actions. **Inspected** includes clean and unscannable actions.
+
+## Run tests or build a Finder app
+
+From the project folder, run `npm run typecheck` and `npm test` to run the TypeScript checks and automated suite. The tests use disposable Chrome profiles, a local receiver and synthetic files. They need a graphical macOS session and run without a ChatGPT or Perplexity account.
+
+To create a double-clickable app on Apple Silicon, quit the running dashboard and run the following commands.
+
+```sh
+npm run package
+open "release/mac-arm64/Walled DLP.app"
+```
+
+This produces a locally ad-hoc-signed development build. A copy downloaded on another Mac may trigger Gatekeeper because the build lacks Developer ID signing and notarization. Building from source is the verified onboarding path.
 
 ## Supported files and limits
 
@@ -78,4 +82,9 @@ The prototype blocks service workers throughout the dedicated profile to keep su
 - **Build fails** — Check `node --version` and `xcrun --find clang`, then run `npm ci` from this project. Native OCR and GUI tests need a graphical macOS login with access to Vision and Chrome.
 - **A site changed** — Run `npm run probe` to check public composer recognition. The compatibility probe cancels a synthetic prompt on each public composer. Use the acceptance matrix to record the affected path.
 
-The [implementation plan](docs/IMPLEMENTATION_PLAN.md), [architecture](docs/ARCHITECTURE.md), [test evidence and live checklist](docs/TESTING.md), and [original PRD](docs/PRD.md) are in `docs/`.
+## Project documentation
+
+- [Architecture overview and enforcement flow](docs/ARCHITECTURE.md)
+- [Test results and live verification checklist](docs/TESTING.md)
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Original product requirements](docs/PRD.md)
