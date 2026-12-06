@@ -17,7 +17,7 @@ export const chatgpt = {
   send: ['[data-testid="send-button"]', '#composer-submit-button', 'button[aria-label="Send prompt"]', 'button[aria-label="Send message"]', 'form[data-chatgpt-composer] button[aria-label="Send"]'],
   sendLabels: ['Send', 'Submit', 'Save & Submit', 'Save and submit'],
   responses: [
-    '[data-message-author-role="assistant"]', '[data-message-role="assistant"]', '[data-turn="assistant"]', '[data-turn-role="assistant"]',
+    '[data-chatgpt-assistant-response]', '[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]', '[data-message-role="assistant"]', '[data-turn="assistant"]', '[data-turn-role="assistant"]',
     '[data-message-bubble="assistant"]', '[data-author="assistant"]', '[data-testid="assistant-message"]', '[data-assistant-markdown]', '[data-assistant-markdown-root]',
     '.agent-turn'
   ],
