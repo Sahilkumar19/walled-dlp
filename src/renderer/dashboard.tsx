@@ -36,7 +36,9 @@ function Dashboard() {
       <button disabled={!data || busy} className="primary" onClick={() => run(data?.connected ? 'stop' : 'start')}>{data?.signingIn ? 'Finish sign-in' : data?.connected ? 'Stop session' : 'Start session'}</button></section>
     <section className="platforms" aria-label="Managed Chrome tabs">{(['ChatGPT','Perplexity'] as const).map(name => {
       const tabs = data?.monitored.filter(tab => tab.name === name) ?? [];
-      return <div key={name}><div><h2>{name}</h2><span>{tabs.length ? tabs.every(tab => tab.ready) ? 'Editor connected' : 'Waiting for editor' : 'No managed tab'}</span></div>
+      const tabStatus = !tabs.length ? 'No managed tab' : tabs.some(tab => tab.verification) ? 'Browser verification required' :
+        tabs.every(tab => tab.ready) ? 'Editor connected' : 'Waiting for editor';
+      return <div key={name}><div><h2>{name}</h2><span>{tabStatus}</span></div>
         <button disabled={!data || Boolean(data.signingIn) || busy} onClick={() => run((data?.connected ? '' : 'sign-in-') + name.toLowerCase())}>
           {data?.connected ? 'Open ↗' : 'Sign in'}</button></div>;
     })}</section>

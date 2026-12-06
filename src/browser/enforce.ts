@@ -1,4 +1,5 @@
 import type { BrowserContext, Page, Route } from 'playwright-core';
+import { readFile } from 'node:fs/promises';
 import { Approvals, Decisions } from '../dlp/decisions';
 import { MAX_BYTES, MAX_PROMPT, platformFor, sensitive } from '../dlp/policy';
 import { scanFile } from '../dlp/scanner';
@@ -14,6 +15,15 @@ const failures = {
 } as const;
 
 export const health = (page: Page) => page.evaluate(() => window.__walledHealth?.() ?? null).catch(() => null);
+
+export function tabStatus(page: Page) {
+  return page.evaluate(() => {
+    const guard = window.__walledHealth?.();
+    const checking = /^just a moment[.\s…]*$/i.test(document.title) ||
+      [...document.querySelectorAll<HTMLIFrameElement>('iframe[src^="https://challenges.cloudflare.com/"]')].some(frame => frame.checkVisibility());
+    return { guarded: Boolean(guard), ready: Boolean(guard?.editor), verification: checking && !guard?.editor };
+  }).catch(() => ({ guarded: false, ready: false, verification: false }));
+}
 
 export async function installEnforcement(context: BrowserContext, script: string, scanner: string, decisions: Decisions) {
   const grants = new Approvals<Page>();
@@ -158,14 +168,22 @@ export async function installEnforcement(context: BrowserContext, script: string
   await context.route(url => Boolean(platformFor(url.href)), route => intercept(route).catch(async () => {
     await route.abort('blockedbyclient').catch(() => {});
   }));
-  await context.addInitScript({ path: script });
+  const source = await readFile(script, 'utf8');
+  await context.addInitScript({ content: source });
   // Restored tabs may have loaded before Chrome registered the document guard.
   // Reload those documents so interception runs before the site's event handlers.
   await Promise.all(context.pages().map(async page => {
     const href = page.url();
-    if (platformFor(href) && !(await health(page)) && page.url() === href && !page.isClosed()) {
-      await page.reload({waitUntil: 'commit', timeout: 20_000}).catch(() => {});
+    if (!platformFor(href)) return;
+    const status = await tabStatus(page);
+    if (status.guarded || page.isClosed() || page.url() !== href) return;
+    if (status.verification) {
+      // Keep an in-progress human check in place. The normal guard still runs
+      // here and the init script already covers the site's next document.
+      await page.evaluate(source).catch(() => {});
+      if (await health(page)) return;
     }
+    if (!page.isClosed() && page.url() === href) await page.reload({waitUntil: 'commit', timeout: 20_000}).catch(() => {});
   }));
   return { get scans() { return scans; } };
 }

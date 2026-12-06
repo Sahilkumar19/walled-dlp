@@ -2,7 +2,7 @@ import type { BrowserContext } from 'playwright-core';
 import { access, constants } from 'node:fs/promises';
 import { Decisions } from '../dlp/decisions';
 import { adapters, platformFor, type Platform } from '../dlp/policy';
-import { health, installEnforcement } from './enforce';
+import { tabStatus, installEnforcement } from './enforce';
 import { launchManaged } from './launch';
 import { openSignIn } from './sign-in';
 
@@ -98,12 +98,13 @@ export class Session {
     const context = this.context;
     const pages = context?.pages().filter(page => platformFor(page.url())) ?? [];
     const monitored = await Promise.all(pages.map(async page => ({
-      name: platformFor(page.url())!.name, ready: Boolean((await health(page))?.editor)
+      name: platformFor(page.url())!.name, ...await tabStatus(page)
     })));
     let state = this.state;
     let note = this.note;
     if (context && this.guard && this.context === context) {
       if (!monitored.length) { state = 'Initializing'; note = 'Open ChatGPT or Perplexity to begin.'; }
+      else if (monitored.some(tab => tab.verification)) { state = 'Degraded'; note = 'Complete the browser verification in the managed Chrome tab. This dashboard updates when the prompt box is ready.'; }
       else if (monitored.some(tab => !tab.ready)) { state = 'Degraded'; note = 'Waiting for a supported prompt box. If the prompt box is already visible, reload that managed tab.'; }
       else { state = 'Protected'; note = 'The document guard and prompt request filter are active in the listed tabs.'; }
     }

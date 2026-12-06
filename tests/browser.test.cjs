@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright-core');
-const { installEnforcement, health } = require('../src/browser/enforce.ts');
+const { installEnforcement, health, tabStatus } = require('../src/browser/enforce.ts');
 const { Decisions } = require('../src/dlp/decisions.ts');
 const site = require('./site.cjs');
 
@@ -232,6 +232,31 @@ test('signed-in ChatGPT rich-text composer is detected and reviewed on click and
     assert.equal(JSON.parse(received.at(-1).body).messages[0].content.parts[0], message);
     assert.equal(notices.length, reviews + 2);
   } finally { await page.close(); }
+});
+
+test('startup preserves an open verification page and detects the editor after navigation', async () => {
+  const restored = await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block'});
+  try {
+    const page = await restored.newPage();
+    let loads = 0;
+    await page.route('https://chatgpt.com/verification-fixture', route => {
+      loads++;
+      return route.fulfill({contentType:'text/html', body:'<title>Just a moment...</title><main>Verify you are human</main>'});
+    });
+    await page.goto('https://chatgpt.com/verification-fixture');
+    assert.deepEqual(await tabStatus(page), {guarded:false, ready:false, verification:true});
+    await installEnforcement(restored, script, scanner, decisions);
+    assert.deepEqual(await tabStatus(page), {guarded:true, ready:false, verification:true});
+    assert.equal(loads, 1);
+    await page.goto('https://chatgpt.com/');
+    assert.deepEqual(await tabStatus(page), {guarded:true, ready:true, verification:false});
+    const start = received.length;
+    await page.locator('textarea').fill('WALLED_SENSITIVE verification fixture');
+    answers.push(false);
+    await page.locator('textarea').press('Enter');
+    await page.getByRole('status').filter({hasText:'canceled'}).waitFor();
+    assert.equal(received.length, start);
+  } finally { await restored.close(); }
 });
 
 test('a supported tab already open when protection starts receives the guard', async () => {
