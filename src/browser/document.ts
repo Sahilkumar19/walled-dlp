@@ -33,9 +33,11 @@ function install() {
   }
   const visible = (el: HTMLElement) => el.checkVisibility({visibilityProperty:true}) && el.getClientRects().length > 0;
   function editorFor(element: Element) {
-    const near = element.closest(editorSelector) ?? element.closest('form,[data-message-author-role="user"]')?.querySelector(editorSelector);
-    if (near instanceof HTMLElement) return near;
-    const editors = Array.from(document.querySelectorAll<HTMLElement>(editorSelector)).filter(visible);
+    const near = element.closest(editorSelector);
+    if (near instanceof HTMLElement && visible(near)) return near;
+    const scope = element.closest('form,[data-message-author-role="user"]');
+    const local = scope && Array.from(scope.querySelectorAll<HTMLElement>(editorSelector)).filter(visible);
+    const editors = local?.length ? local : Array.from(document.querySelectorAll<HTMLElement>(editorSelector)).filter(visible);
     return editors.find(editor => editor.contains(document.activeElement)) ?? editors.at(-1);
   }
   const read = (editor: HTMLElement) => editor instanceof HTMLTextAreaElement || editor instanceof HTMLInputElement ? editor.value : editor.innerText;

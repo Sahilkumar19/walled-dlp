@@ -129,6 +129,64 @@ for (const origin of ['https://chatgpt.com','https://www.perplexity.ai']) {
     await page.close();
   });
 }
+test('signed-in ChatGPT rich-text composer is detected and reviewed on click and Enter', async () => {
+  const page = await context.newPage();
+  try {
+    await page.goto('https://chatgpt.com');
+    await page.evaluate(() => {
+      document.body.innerHTML = '<div role="textbox" contenteditable="true" aria-label="Search"></div>';
+    });
+    assert.equal((await health(page)).editor, false);
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', `<form data-chatgpt-composer>
+        <textarea name="prompt-textarea" hidden></textarea>
+        <div contenteditable="true" role="textbox" data-composer-markdown aria-label="Ask ChatGPT"></div>
+        <button type="button" aria-label="Send"></button></form>`);
+      const form = document.querySelector('form');
+      form.querySelector('button').onclick = () => form.requestSubmit();
+      form.onsubmit = event => {
+        event.preventDefault();
+        const text = form.querySelector('[contenteditable]').innerText;
+        void fetch('/backend-api/f/conversation', {method:'POST', body:JSON.stringify({
+          messages:[{author:{role:'user'},content:{parts:[text]}}]
+        })});
+      };
+    });
+    assert.equal((await health(page)).editor, true);
+    const editor = page.getByRole('textbox', {name:'Ask ChatGPT'});
+    const message = 'Demo WALLED_SENSITIVE';
+    const start = received.length, reviews = notices.length;
+    await editor.fill(message);
+    answers.push(false);
+    await page.getByRole('button', {name:'Send'}).click();
+    await page.getByRole('status').filter({hasText:'canceled'}).waitFor({timeout:3000});
+    assert.equal(await editor.innerText(), message);
+    assert.equal(received.length, start);
+    answers.push(true);
+    await editor.press('Enter');
+    await until(() => received.length === start + 1);
+    assert.equal(JSON.parse(received.at(-1).body).messages[0].content.parts[0], message);
+    assert.equal(notices.length, reviews + 2);
+  } finally { await page.close(); }
+});
+
+test('a supported tab already open when protection starts receives the guard', async () => {
+  const restored = await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block'});
+  try {
+    const page = await restored.newPage();
+    await page.goto('https://chatgpt.com');
+    assert.equal(await health(page), null);
+    await installEnforcement(restored, script, scanner, decisions);
+    assert.equal((await health(page))?.editor, true);
+    const start = received.length;
+    await page.locator('textarea').fill('WALLED_SENSITIVE restored');
+    answers.push(false);
+    await page.locator('textarea').press('Enter');
+    await page.getByRole('status').filter({hasText:'canceled'}).waitFor({timeout:3000});
+    assert.equal(received.length, start);
+  } finally { await restored.close(); }
+});
+
 test('a trusted click replays once and a changed pending draft is never sent', async () => {
   const page = await context.newPage();
   await page.goto('https://chatgpt.com');

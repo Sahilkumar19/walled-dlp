@@ -104,7 +104,7 @@ export class Session {
     let note = this.note;
     if (context && this.guard && this.context === context) {
       if (!monitored.length) { state = 'Initializing'; note = 'Open ChatGPT or Perplexity to begin.'; }
-      else if (monitored.some(tab => !tab.ready)) { state = 'Degraded'; note = 'An editor is unavailable. Complete sign-in or browser verification, then check again.'; }
+      else if (monitored.some(tab => !tab.ready)) { state = 'Degraded'; note = 'Waiting for a supported prompt box. If the prompt box is already visible, reload that managed tab.'; }
       else { state = 'Protected'; note = 'The document guard and prompt request filter are active in the listed tabs.'; }
     }
     return { state, note, signingIn: this.setup?.platform ?? null, connected: Boolean(this.context), monitored, counts: this.decisions.counts,

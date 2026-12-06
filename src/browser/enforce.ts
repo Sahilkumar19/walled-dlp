@@ -159,5 +159,13 @@ export async function installEnforcement(context: BrowserContext, script: string
     await route.abort('blockedbyclient').catch(() => {});
   }));
   await context.addInitScript({ path: script });
+  // Restored tabs may have loaded before Chrome registered the document guard.
+  // Reload those documents so interception runs before the site's event handlers.
+  await Promise.all(context.pages().map(async page => {
+    const href = page.url();
+    if (platformFor(href) && !(await health(page)) && page.url() === href && !page.isClosed()) {
+      await page.reload({waitUntil: 'commit', timeout: 20_000}).catch(() => {});
+    }
+  }));
   return { get scans() { return scans; } };
 }

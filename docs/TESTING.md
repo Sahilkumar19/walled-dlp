@@ -8,7 +8,7 @@ Run `npm ci`, `npm run typecheck` and `npm test` on a Mac with Chrome and the Co
 
 ## Local acceptance evidence
 
-On macOS 15.6 arm64 with Chrome 158, 24 automated tests passed. The production code is used for document interception, HTTP routing, policy and native scanning. Receiver tests substitute deterministic user decisions. A separate test opens the production Electron confirmation sheet and verifies that aborting a pending review resolves to Cancel.
+On macOS 15.6 arm64 with Chrome 158, 26 automated tests passed. The production code is used for document interception, HTTP routing, policy and native scanning. Receiver tests substitute deterministic user decisions. A separate test opens the production Electron confirmation sheet and verifies that aborting a pending review resolves to Cancel.
 
 | PRD criteria | Evidence |
 | --- | --- |
@@ -18,6 +18,7 @@ On macOS 15.6 arm64 with Chrome 158, 24 automated tests passed. The production c
 | AC-15–16 | The locally signed app bundle opened its dashboard and launched and stopped external Chrome. The native cancellation test ran in Electron on macOS. |
 | AC-17–18 | An unrelated fixture origin submitted the marker without intervention. The local scanner recognized synthetic text, PDF, JPEG, PNG, WebP, image-only PDF and mixed PDF without a cloud service. |
 | Reliability | Tests cover exact origin validation, strict decoding, mismatched signatures, corrupt and oversized files, queued decisions, cancellation, one-use approval expiry, changed drafts, and content-free activity records, and an ordinary-Chrome-to-protected-Chrome relaunch with a synthetic loopback session. |
+| Signed-in ChatGPT editor | A fixture reproduces the signed-in rich-text composer, a hidden textarea and a separate search box. Clicking Send triggered review, Cancel kept the draft, and retrying with Enter and Continue delivered exactly one copy. A second test verified interception in a tab loaded before protection started. |
 
 A local microbenchmark sampled 1,000 iterations after 100 warm-ups. The p95 duration was below 0.001 ms for exact matching on a 4 KiB prompt and 0.034 ms for scanning a 64 KiB UTF-8 buffer. These figures measure the policy and text scanner in process. Browser routing, OCR and human confirmation time are additional.
 
@@ -39,6 +40,8 @@ Live prompt and attachment tests use fresh synthetic content. The operator signe
 | Live assistant color | Returned answer verified green | Answer computed as `rgb(22, 163, 74)` before and after reload. User text remained `rgb(11, 40, 51)`. |
 
 The ChatGPT upload check selected `sensitive.txt`, `sensitive.pdf` and `sensitive.png` together through **Add photos & files → Upload from computer**. The account harness supplied Cancel for the TXT and Continue for the other two files. It observed two HTTP 200 and two HTTP 201 responses across the file requests, and consumed all three expected decisions. The files were attached to a draft. The separate native-sheet test exercises the desktop dialog. Earlier managed runs encountered HTTP 403 during browser verification.
+
+The packaged app also passed a check on ChatGPT’s signed-in rich-text composer. The dashboard showed **Protected** and **Editor connected**. Clicking the site's **Send** button on a synthetic marker prompt opened the native Cancel / Continue sheet. The check canceled the sheet automatically, observed the Blocked activity entry, verified the draft was preserved and cleared it. No outgoing request containing the test prompt was observed.
 
 ## Manual account checks
 
