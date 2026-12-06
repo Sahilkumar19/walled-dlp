@@ -1,0 +1,12 @@
+:root{font:15px Inter,-apple-system,BlinkMacSystemFont,sans-serif;background:#f6f7f3;color:#172e27;color-scheme:light}
+*{box-sizing:border-box}body{margin:0}main{max-width:1000px;margin:auto;padding:25px 34px 36px}
+header,.brand,.session,.status,.platforms>div,.policy{display:flex;align-items:center}
+header{justify-content:space-between;border-bottom:1px solid #d5ded6;padding-bottom:17px}
+.brand{font-weight:700;gap:10px;font-size:17px}.mark{display:grid;place-items:center;background:#214c3e;color:#e4f6c3;width:30px;height:30px;border-radius:8px}.local,.platforms span,.metrics span,.policy span,.activity p{color:#53675e;font-size:13px}
+h1{font-size:35px;letter-spacing:-1.5px;margin:25px 0 17px}h2{font-size:17px;margin:0 0 5px;letter-spacing:-.35px}
+.session{justify-content:space-between;gap:18px;background:#e5ede1;border:1px solid #cddbc9;border-radius:13px;padding:21px}
+.status{font-size:21px;font-weight:650;gap:9px}.status i{height:10px;width:10px;border-radius:50%;background:#85938e}.status i[data-state=Protected]{background:#237747}.status i[data-state=Degraded],.status i[data-state=Error]{background:#a65a19}
+.session p{font-size:13px;margin:7px 0 0;line-height:1.5;max-width:470px}button{font:inherit;font-size:13px;font-weight:600;border-radius:7px;padding:8px 14px;white-space:nowrap;background:white;color:#234638;border:1px solid #bdcbbf;cursor:pointer}button:hover:enabled{filter:brightness(.95)}button:focus-visible{outline:3px solid #5485bd;outline-offset:2px}button:disabled{opacity:.5;cursor:default}.primary{background:#204e3b;color:white;border:0;padding:11px 17px}
+.platforms,.metrics{display:grid;gap:12px;margin-top:14px}.platforms{grid-template-columns:1fr 1fr}.platforms>div,.metrics,.activity{border:1px solid #d5ded6;border-radius:11px;background:#fff}.platforms>div{justify-content:space-between;padding:16px}
+.policy{gap:12px;margin:17px 0}.policy code{font-size:12px;letter-spacing:.3px}.metrics{grid-template-columns:repeat(4,1fr);padding:17px 0;gap:0}.metrics>div{padding:0 19px;border-right:1px solid #e1e5e1}.metrics>div:last-child{border:0}.metrics strong{display:block;font-size:26px;margin-top:4px;font-variant-numeric:tabular-nums}
+.activity{margin-top:14px;padding:18px}.activity p{margin:12px 0 3px}table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;margin-top:14px}td,th{padding:8px 5px;border-top:1px solid #e2e8e1}th{font-weight:600;color:#53675e}small{display:block;color:#675445;margin-top:4px}
