@@ -29,14 +29,16 @@ Live checks on December 6, 2026 recognized ChatGPT's alternate textarea and Perp
 
 For the optional account-backed Perplexity check, stop the desktop's managed session and run `node scripts/account-check.cjs`. First use the dashboard’s manual sign-in action if your identity provider requires ordinary Chrome. Stop the protected session, launch the check, then press Return in its terminal when the account is ready. This check sends a fixed synthetic prompt, cancels the TXT fixture, and approves the supplied synthetic PDF and PNG. To run only the upload check on ChatGPT, use `node scripts/account-check.cjs --chatgpt --files --sign-in`. It reuses the dedicated app profile and never reads credentials. The default automated suite runs without account access.
 
-Live prompt and attachment tests use fresh synthetic content. The Perplexity user signed in directly in managed Chrome. The controlled receiver verifies delivery and exact bytes independently of either remote service.
+Live prompt and attachment tests use fresh synthetic content. The operator signed in directly to each service in the dedicated profile. The controlled receiver verifies delivery and exact bytes independently of either remote service.
 
 | Live check | ChatGPT | Perplexity |
 | --- | --- | --- |
 | Recognized public composer and sensitive Cancel | Observed | Observed |
 | Sensitive prompt, Cancel, retry and Continue | Exact form field observed, live answer returned and computed color verified | After sign-in the canceled draft was preserved. Continue produced a live answer. |
-| Mixed live upload selection | Live signed-in upload unverified. ChatGPT returned HTTP 403 and displayed a Cloudflare human-verification screen before the editor became available. The ChatGPT fixture passed Cancel, Continue and exact-byte receiver checks. | Canceled TXT excluded, approved PDF and PNG visible in composer, successful upload response observed |
+| Mixed live upload selection | Passed in signed-in managed Chrome. The canceled TXT was absent from the composer, observed file registrations and observed transfers. The PDF and PNG appeared in the composer. Successful upload responses corresponded to request bodies matching both fixtures byte for byte. | Canceled TXT excluded, approved PDF and PNG visible in composer, successful upload response observed |
 | Live assistant color | Returned answer verified green | Answer computed as `rgb(22, 163, 74)` before and after reload. User text remained `rgb(11, 40, 51)`. |
+
+The ChatGPT upload check selected `sensitive.txt`, `sensitive.pdf` and `sensitive.png` together through **Add photos & files → Upload from computer**. The account harness supplied Cancel for the TXT and Continue for the other two files. It observed two HTTP 200 and two HTTP 201 responses across the file requests, and consumed all three expected decisions. The files were attached to a draft. The separate native-sheet test exercises the desktop dialog. Earlier managed runs encountered HTTP 403 during browser verification.
 
 ## Manual account checks
 

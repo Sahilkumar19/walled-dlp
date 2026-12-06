@@ -37,15 +37,27 @@ exports.runFiles = async function(page,site,choices) {
   const uploaded=[];
   const received = new Set();
   const fixtures = names.map(name=>[name,readFileSync(join(__dirname,'../tests/fixtures',name))]);
-  page.on('response', response=>{
+  const registered = new Set();
+  function observeUpload(response) {
     const request = response.request();
-    if (!/upload|presign/.test(new URL(response.url()).pathname) && request.method()!=='PUT') return;
-    uploaded.push(response.status());
+    const path = new URL(response.url()).pathname;
+    const method = request.method();
+    if (!['POST', 'PUT', 'PATCH'].includes(method)) return;
+    if (method !== 'PUT' && !/upload|presign|\/files(?:\/|$)/i.test(path)) return;
     const bytes = request.postDataBuffer();
-    if (response.ok() && bytes) for (const [name,fixture] of fixtures) {
+    const status = response.status();
+    if (uploaded.length < 40) uploaded.push(status);
+    if (!response.ok() || !bytes) return;
+    if (/application\/json/i.test(request.headers()['content-type'] || '')) {
+      const body = bytes.toString('utf8');
+      for (const name of names) if (body.includes(JSON.stringify(name))) registered.add(name);
+      return;
+    }
+    for (const [name, fixture] of fixtures) {
       if (bytes.equals(fixture)) received.add(name);
     }
-  });
+  }
+  page.on('response', observeUpload);
   let chooser;
   const onChooser=value=>{chooser=value;};
   page.on('filechooser',onChooser);
@@ -53,8 +65,12 @@ exports.runFiles = async function(page,site,choices) {
     await trigger.click({timeout:12000});
     await page.waitForTimeout(500);
     const options = /^(add images and files|upload files?|attach files?|choose files?|add files?|add photos (?:and|&) files|local files|files|from (?:your )?(?:computer|device)|upload from (?:your )?(?:computer|device))$/i;
+    const localUpload = page.getByRole('button', {name:/^Add photos (?:&|and) files\s+Upload from computer$/i});
     const item = page.getByText(options,{exact:true}).filter({visible:true}).last();
-    if (!chooser) await item.click({timeout:8000}).catch(()=>{});
+    if (!chooser) {
+      const control = await localUpload.isVisible() ? localUpload : item;
+      await control.click({timeout:8000}).catch(()=>{});
+    }
     if (!chooser) await page.waitForEvent('filechooser',{timeout:2500}).catch(()=>{});
     if (!chooser) {
       const auth = page.getByText(/log in to (?:upload|attach)|sign in to (?:upload|attach)|upload files.*log in|log in.*upload files/i).filter({visible:true});
@@ -70,9 +86,18 @@ exports.runFiles = async function(page,site,choices) {
       if (!choices.length && names.slice(1).every(name=>displayed.includes(name)||received.has(name))) break;
       await page.waitForTimeout(300);
     }
-    console.log('File outcomes', {displayed, exactUploadedBytes:[...received], uploadStatuses:uploaded, decisionsPending:choices.length});
+    // Attachment chips can appear before Chrome finishes transferring the bytes.
+    // Keep the page alive to capture the service response to each original file.
+    const transferDeadline = Date.now() + 20000;
+    while (Date.now() < transferDeadline && !names.slice(1).every(name => received.has(name))) {
+      await page.waitForTimeout(250);
+    }
+    console.log('File outcomes', {displayed, registered:[...registered], exactUploadedBytes:[...received], uploadStatuses:uploaded, decisionsPending:choices.length});
     assert.equal(choices.length,0);
     assert.ok(names.slice(1).every(name=>displayed.includes(name)||received.has(name)),'Approved attachments were not both observed.');
-    assert.ok(!displayed.includes(names[0]) && !received.has(names[0]),'Canceled file reached the site.');
-  } finally {page.off('filechooser',onChooser);}
+    assert.ok(!displayed.includes(names[0]) && !registered.has(names[0]) && !received.has(names[0]),'Canceled file reached the site.');
+  } finally {
+    page.off('filechooser',onChooser);
+    page.off('response',observeUpload);
+  }
 };
