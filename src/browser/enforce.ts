@@ -145,7 +145,6 @@ export async function installEnforcement(context: BrowserContext, script: string
     const raw = request.postData() ?? '';
     const envelope = httpEnvelope(site.name, url, raw);
     const page = frame.page();
-    const href = frame.url();
     const action = { platform: site.name, kind: 'Prompt' as const };
     if (envelope.kind === 'unknown' || (envelope.kind === 'pass' && sensitive(raw))) {
       await decisions.decide(action, 'Unscannable', 'Unrecognized outgoing prompt format.', lifetime(page));
@@ -162,10 +161,19 @@ export async function installEnforcement(context: BrowserContext, script: string
     const hit = sensitive(envelope.text);
     if (hit && grants.consume(page, doc, site.origin, envelope.text) && !signal.aborted) return route.fallback();
     const allow = await decisions.decide(action, hit ? 'Sensitive' : 'Clean', envelope.text, signal);
-    if (allow && !signal.aborted && href === frame.url() && (!hit || (await health(page))?.document === doc)) return route.fallback();
+    // Allow same-document SPA navigation, but require the original document
+    // and trusted origin to remain valid before forwarding the request.
+    const currentDoc = (await health(page))?.document;
+    const currentSite = platformFor(frame.url());
+
+    if (allow && !signal.aborted && !page.isClosed() &&
+        currentDoc === doc && currentSite?.origin === site.origin) {
+      return route.fallback();
+    }
     return route.abort('blockedbyclient');
   }
-  await context.route(url => Boolean(platformFor(url.href)), route => intercept(route).catch(async () => {
+  await context.route(url => Boolean(platformFor(url.href)), route => intercept(route).catch(async (error) => {
+    console.error('[DLP ROUTE ERROR]', error instanceof Error ? error.name : 'Unknown error');
     await route.abort('blockedbyclient').catch(() => {});
   }));
   const source = await readFile(script, 'utf8');
